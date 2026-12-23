@@ -170,15 +170,44 @@ def uniq(container):
 
     except (NotImplementedError, TypeError):
         seen = []
+        buckets = {}
+        brute_force = False
         for e in container:
-            e = unbool(e)
+            if not brute_force:
+                try:
+                    candidates = buckets.setdefault(_fingerprint(e), [])
+                except TypeError:
+                    brute_force = True
+            if brute_force:
+                candidates = seen
 
-            for i in seen:
+            e = unbool(e)
+            for i in candidates:
                 if equal(i, e):
                     return False
 
             seen.append(e)
+            if candidates is not seen:
+                candidates.append(e)
     return True
+
+
+def _fingerprint(value):
+    """
+    A hashable key such that values which are `equal` get equal keys.
+
+    Only plain JSON values are supported; anything else raises `TypeError`.
+    """
+    if value is True or value is False or value is None:
+        return unbool(value)
+    kind = type(value)
+    if kind is str or kind is int or kind is float:
+        return value
+    if kind is list or kind is tuple:
+        return tuple(_fingerprint(each) for each in value)
+    if kind is dict:
+        return frozenset((k, _fingerprint(v)) for k, v in value.items())
+    raise TypeError(value)
 
 
 def find_evaluated_item_indexes_by_schema(validator, instance, schema):
