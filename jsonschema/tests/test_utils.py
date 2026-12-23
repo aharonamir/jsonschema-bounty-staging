@@ -1,7 +1,7 @@
 from math import nan
 from unittest import TestCase
 
-from jsonschema._utils import equal
+from jsonschema._utils import equal, uniq
 
 
 class TestEqual(TestCase):
@@ -136,3 +136,29 @@ class TestListEqual(TestCase):
         list_1 = ["a", ["b", "c"], "d"]
         list_2 = ["a", [], "c"]
         self.assertFalse(equal(list_1, list_2))
+
+
+class TestUniq(TestCase):
+    def test_distinct_dictionaries(self):
+        self.assertTrue(uniq([{"a": i} for i in range(50)]))
+
+    def test_duplicate_dictionaries(self):
+        self.assertFalse(uniq([{"a": 1, "b": [1]}, {"a": 2}, {"b": [1], "a": 1}]))
+
+    def test_dictionaries_bool_is_not_int(self):
+        self.assertTrue(uniq([{"a": 1}, {"a": True}, {"a": [0]}, {"a": [False]}]))
+
+    def test_dictionaries_int_equals_float(self):
+        self.assertFalse(uniq([{"a": 1}, {"a": 1.0}]))
+
+    def test_list_equals_tuple_inside_dictionaries(self):
+        self.assertFalse(uniq([{"a": [1, 2]}, {"a": (1, 2)}]))
+
+    def test_unsupported_values_fall_back(self):
+        class Thing:
+            def __eq__(self, other):
+                return isinstance(other, Thing)
+            __hash__ = None
+
+        self.assertFalse(uniq([{"a": 1}, Thing(), Thing()]))
+        self.assertTrue(uniq([{"a": 1}, Thing(), {"a": 2}]))
